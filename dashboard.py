@@ -73,6 +73,9 @@ def load_active_listings() -> pd.DataFrame:
     return df
 
 
+C2C_PLATFORMS = ["mudah", "carousell", "facebook"]
+
+
 def format_rm(val) -> str:
     if val is None or pd.isna(val):
         return "—"
@@ -85,7 +88,8 @@ def build_summary_table(df: pd.DataFrame) -> pd.DataFrame:
         ca = grp[grp["source_platform"] == "compasia"]["price_rm"]
         md = grp[grp["source_platform"] == "mudah"]["price_rm"]
         cr = grp[grp["source_platform"] == "carousell"]["price_rm"]
-        c2c = grp[grp["source_platform"].isin(["mudah", "carousell"])]["price_rm"]
+        fb = grp[grp["source_platform"] == "facebook"]["price_rm"]
+        c2c = grp[grp["source_platform"].isin(C2C_PLATFORMS)]["price_rm"]
 
         c2c_count = len(c2c)
         confidence = "Tinggi" if c2c_count >= 8 else ("Sederhana" if c2c_count >= 3 else "Rendah")
@@ -94,10 +98,11 @@ def build_summary_table(df: pd.DataFrame) -> pd.DataFrame:
             {
                 "Model": model,
                 "Storan (GB)": int(storage),
-                "Unit (CA/MD/CR)": f"{len(ca)} / {len(md)} / {len(cr)}",
+                "Unit (CA/MD/CR/FB)": f"{len(ca)} / {len(md)} / {len(cr)} / {len(fb)}",
                 "Lantai C2C (RM)": float(c2c.min()) if c2c_count > 0 else None,
                 "Median Mudah (RM)": float(md.median()) if len(md) > 0 else None,
                 "Median Carousell (RM)": float(cr.median()) if len(cr) > 0 else None,
+                "Median Facebook (RM)": float(fb.median()) if len(fb) > 0 else None,
                 "Median C2C (RM)": float(c2c.median()) if c2c_count > 0 else None,
                 "Median CompAsia (RM)": float(ca.median()) if len(ca) > 0 else None,
                 "Sampel C2C": c2c_count,
@@ -201,7 +206,8 @@ with tab_shop:
     ca_prices = sub[sub["source_platform"] == "compasia"]["price_rm"]
     md_prices = sub[sub["source_platform"] == "mudah"]["price_rm"]
     cr_prices = sub[sub["source_platform"] == "carousell"]["price_rm"]
-    c2c_prices = sub[sub["source_platform"].isin(["mudah", "carousell"])]["price_rm"]
+    fb_prices = sub[sub["source_platform"] == "facebook"]["price_rm"]
+    c2c_prices = sub[sub["source_platform"].isin(C2C_PLATFORMS)]["price_rm"]
 
     ca_med = ca_prices.median() if not ca_prices.empty else None
     c2c_med = c2c_prices.median() if not c2c_prices.empty else None
@@ -214,7 +220,7 @@ with tab_shop:
         )
 
     st.subheader("1. Penanda Aras Pasaran Semasa")
-    m1, m2, m3, m4 = st.columns(4)
+    m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric("Lantai C2C (Termurah)", format_rm(c2c_min), f"{len(c2c_prices)} iklan C2C")
     m2.metric(
         "Median Mudah.my",
@@ -227,6 +233,11 @@ with tab_shop:
         f"{len(cr_prices)} iklan",
     )
     m4.metric(
+        "Median Facebook",
+        format_rm(fb_prices.median() if not fb_prices.empty else None),
+        f"{len(fb_prices)} iklan",
+    )
+    m5.metric(
         "Median CompAsia (B2C)",
         format_rm(ca_med),
         f"{len(ca_prices)} varian",
@@ -286,7 +297,7 @@ with tab_shop:
 # TAB 2: MATRIKS HARGA SEMUA MODEL
 # ==============================================================================
 with tab_matrix:
-    st.subheader("Perbandingan Median Harga 3 Platform")
+    st.subheader("Perbandingan Median Harga 4 Platform")
     search_txt = st.text_input("Cari model (cth: 15 Pro, 14 Pro Max, iPad Air)", "")
     summary_df = build_summary_table(df)
     if search_txt.strip():
@@ -303,6 +314,7 @@ with tab_matrix:
             "Lantai C2C (RM)": st.column_config.NumberColumn(format="RM %.0f"),
             "Median Mudah (RM)": st.column_config.NumberColumn(format="RM %.0f"),
             "Median Carousell (RM)": st.column_config.NumberColumn(format="RM %.0f"),
+            "Median Facebook (RM)": st.column_config.NumberColumn(format="RM %.0f"),
             "Median C2C (RM)": st.column_config.NumberColumn(format="RM %.0f"),
             "Median CompAsia (RM)": st.column_config.NumberColumn(format="RM %.0f"),
         },
@@ -313,7 +325,7 @@ with tab_matrix:
 # ==============================================================================
 with tab_deals:
     st.subheader("Iklan C2C Bawah Harga Median Pasaran")
-    st.caption("Tapis iklan aktif Mudah.my & Carousell untuk restock kedai pada harga bawah pasaran.")
+    st.caption("Tapis iklan aktif Mudah.my, Carousell & Facebook Marketplace untuk restock kedai pada harga bawah pasaran.")
 
     d1, d2 = st.columns(2)
     with d1:
@@ -323,7 +335,7 @@ with tab_deals:
         selected_regions = st.multiselect("Tapis Lokasi / Negeri (pilihan)", regions)
 
     # Kira median C2C bagi setiap (model, storage_gb) yang mempunyai >= 3 iklan C2C
-    c2c_all = df[df["source_platform"].isin(["mudah", "carousell"])].copy()
+    c2c_all = df[df["source_platform"].isin(C2C_PLATFORMS)].copy()
     c2c_stats = (
         c2c_all.groupby(["model", "storage_gb"])["price_rm"]
         .agg(c2c_median="median", c2c_count="count")

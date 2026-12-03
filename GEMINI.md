@@ -12,7 +12,7 @@ Sistem **Apple Market Radar MY** dibina menggunakan seni bina terpisah (*decoupl
 ```text
 [ iphone-market-pipeline (Private ETL) ]
    ├── GitHub Actions Cron (6:00 AM MYT / 22:00 UTC)
-   ├── src/scrapers/{compasia,mudah,carousell}.py
+   ├── src/scrapers/{compasia,mudah,carousell,facebook}.py
    ├── src/utils.py (Normalisasi model, storan GB, harga sen)
    └── src/db.py (Batch UPSERT & auto-bersih stok basi)
             │
@@ -26,7 +26,7 @@ Sistem **Apple Market Radar MY** dibina menggunakan seni bina terpisah (*decoupl
 ```
 
 - **`apple-market-radar` (Repositori ini):** Dashboard Streamlit mudah alih (*mobile-first*) yang direka untuk semakan harga kaunter kedai, anggaran siling *trade-in* (*Max Buy-In*), dan carian stok C2C bawah pasaran. Ia hanya membaca data daripada Supabase dan tidak mengandungi sebarang kod pengikis (*scraper*).
-- **`iphone-market-pipeline` (Repositori pasangan):** Pipeline ETL harian di GitHub Actions yang mengikis CompAsia (B2C), Mudah.my (C2C), dan Carousell (C2C) serta menulis ke Supabase.
+- **`iphone-market-pipeline` (Repositori pasangan):** Pipeline ETL harian di GitHub Actions yang mengikis CompAsia (B2C), Mudah.my (C2C), Carousell (C2C), dan Facebook Marketplace (C2C) serta menulis ke Supabase.
 
 ---
 
@@ -40,7 +40,7 @@ Dalam `load_active_listings()`, dashboard menapis `.eq("is_available", True)` da
 
 | Lajur | Jenis | Format daripada Pipeline | Bagaimana `dashboard.py` Memprosesnya |
 | :--- | :--- | :--- | :--- |
-| `source_platform` | `TEXT` | `'compasia'`, `'mudah'`, `'carousell'` | B2C (`compasia`) vs C2C (`mudah`, `carousell`); `str.capitalize()` dalam jadual Tab 3 |
+| `source_platform` | `TEXT` | `'compasia'`, `'mudah'`, `'carousell'`, `'facebook'` | B2C (`compasia`) vs C2C (`mudah`, `carousell`, `facebook` melalui `C2C_PLATFORMS`); `str.capitalize()` dalam jadual Tab 3 |
 | `model` | `TEXT` | Nama standard hasil `normalize_device_model()` (cth: `iPhone 15 Pro`, `iPad Air 11" M2`) | Penapis kategori `startswith("iPhone")` / `startswith("iPad")`, dropdown & carian teks |
 | `storage_gb` | `INT` | Integer GB (`64`, `128`, `256`, `512`, `1024`, `2048`) | Dropdown storan (`>= 1024` dipapar sebagai `TB`) & kunci pengelompokan `(model, storage_gb)` |
 | `grade` | `TEXT` | Gred kosmetik CompAsia (`Fair`, `Good`, `Excellent`, `Standard`) / kondisi C2C | Jadual `Rujukan Gred Kosmetik (CompAsia)` dalam Tab 1 |
@@ -58,6 +58,7 @@ Dalam `load_active_listings()`, dashboard menapis `.eq("is_available", True)` da
 - **Dihantar oleh pengikis di `iphone-market-pipeline`:**
   - `carousell.py`: `subject`, `description`, `region`, `seller_username`
   - `mudah.py`: `subject`, `region`, `subarea`, `is_company`, `warranty`, `posted_at`
+  - `facebook.py`: `subject`, `region`, `city`, `state`, `seller_name`
   - `compasia.py`: Tidak menghantar `metadata` (`None` di Supabase)
 
 > [!NOTE]
@@ -109,4 +110,4 @@ Dalam `load_active_listings()`, dashboard menapis `.eq("is_available", True)` da
    - Sentiasa pastikan pengekstrakan `metadata` di `dashboard.py` mengendalikan kes `None` atau kunci yang tiada (kerana rekod `compasia` tidak mempunyai `metadata`).
 4. **Konsistensi Unit & Tetingkap Masa:**
    - Kekalkan pembahagian `sale_price_sen / 100.0` (jangan ubah kontrak unit integer sen di pangkalan data).
-   - Sebarang perubahan kepada nama `source_platform` (`compasia`, `mudah`, `carousell`), awalan `model` (`iPhone`, `iPad`), atau kekerapan jadual cron di `scraper.yml` mesti dinilai kesannya terhadap penapis 48 jam dan pengiraan median di `dashboard.py`.
+   - Sebarang perubahan kepada nama `source_platform` (`compasia`, `mudah`, `carousell`, `facebook`), awalan `model` (`iPhone`, `iPad`), atau kekerapan jadual cron di `scraper.yml` mesti dinilai kesannya terhadap penapis 48 jam dan pengiraan median di `dashboard.py`.
